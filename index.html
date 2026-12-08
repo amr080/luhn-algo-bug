@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luhn Algorithm - Buggy vs Fixed</title>
+<style>
+body { font-family: Arial, sans-serif; font-size: 11px; color: black; background: white; margin: 20px; }
+.container { max-width: 800px; }
+.test-case { margin: 10px 0; padding: 8px; border: 1px solid #ccc; }
+.result { font-weight: bold; }
+.buggy { color: #666; }
+.correct { color: black; }
+input { width: 200px; padding: 4px; margin: 5px; }
+button { padding: 6px 12px; margin: 5px; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+th { background: #f5f5f5; }
+pre { margin: 0; padding: 8px; border: 1px solid #ccc; overflow-x: auto; font-size: 11px; line-height: 1.5; }
+pre span { display: block; white-space: pre; }
+pre .hl { background: #000; color: #fff; font-weight: bold; }
+.cols { display: flex; flex-wrap: wrap; gap: 10px; }
+.cols > div { flex: 1 1 340px; min-width: 0; }
+.scroll { overflow-x: auto; }
+td.d { font-weight: bold; text-decoration: underline; }
+td.ck { border: 2px solid black; }
+.num { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Luhn Algorithm: Buggy vs Fixed</h2>
+
+<div class="test-case">
+<strong>Bug:</strong> the parity check doubles the wrong digits.<br>
+Luhn adds the check digit (offsetFromEnd 0) as-is and doubles every second digit moving left.<br>
+Buggy line: <strong>if (offsetFromEnd mod 2) == 1</strong> adds odd offsets and doubles even ones, so the check digit gets doubled.<br>
+<strong>Fix:</strong> change <strong>== 1</strong> to <strong>== 0</strong>.
+</div>
+
+<h3>Interactive Test</h3>
+<input type="text" id="cardInput" placeholder="Enter card number" value="4111111111111111">
+<button id="testBtn">Test</button>
+<div id="result"></div>
+<div class="scroll"><table id="breakdown"></table></div>
+<div>Bold underline = doubled digit. Boxed = check digit. Row values = amount added to sum.</div>
+
+<h3>Pseudocode</h3>
+<div class="cols">
+<div><strong class="buggy">Buggy</strong><pre id="codeBuggy"></pre></div>
+<div><strong class="correct">Fixed</strong><pre id="codeFixed"></pre></div>
+</div>
+
+<h3>Predefined Test Cases</h3>
+<table id="cases">
+<tr><th>Card Number</th><th>Expected</th><th>Buggy Result</th><th>Fixed Result</th><th>Status</th></tr>
+</table>
+
+<h3>Algorithm Comparison</h3>
+<div>
+<strong>Key Difference:</strong><br>
+Parity condition: (offsetFromEnd mod 2) == 1 vs == 0<br>
+Loop range and final sum mod 10 check are already correct.
+</div>
+</div>
+
+<script>
+function esc(s) {
+  return s.replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function code(addParity) {
+  return [
+    'function isValid(cardNumber[1..length])',
+    '    sum := 0',
+    '    for i from 1 to length do',
+    '        digit := cardNumber[i]',
+    '        offsetFromEnd := length - i',
+    '        if (offsetFromEnd mod 2) == ' + addParity + ' then',
+    '            sum := sum + digit',
+    '        elseif digit < 5 then',
+    '            sum := sum + 2 * digit',
+    '        else',
+    '            sum := sum + 2 * digit - 9',
+    '        end if',
+    '    end for',
+    '    return (sum mod 10) == 0',
+    'end function'
+  ].map(function (l, i) {
+    return '<span class="' + (i === 5 ? 'hl' : '') + '">' + esc(l) + '</span>';
+  }).join('');
+}
+
+document.getElementById('codeBuggy').innerHTML = code(1);
+document.getElementById('codeFixed').innerHTML = code(0);
+
+function luhn(digits, addParity) {
+  var sum = 0;
+  var parts = digits.map(function (x, i) {
+    var off = digits.length - 1 - i;
+    var added = off % 2 === addParity;
+    var v = added ? x : (x < 5 ? 2 * x : 2 * x - 9);
+    sum += v;
+    return { x: x, v: v, doubled: !added, check: off === 0 };
+  });
+  return { parts: parts, sum: sum, ok: sum % 10 === 0 };
+}
+
+function luhnBuggy(s) { return luhn(toDigits(s), 1).ok; }
+function luhnFixed(s) { return luhn(toDigits(s), 0).ok; }
+
+function toDigits(s) {
+  return String(s).replace(/\D/g, '').split('').map(Number);
+}
+
+function rowCells(r) {
+  return r.parts.map(function (p) {
+    return '<td class="' + (p.doubled ? 'd ' : '') + (p.check ? 'ck' : '') + '">' + p.v + '</td>';
+  }).join('');
+}
+
+function testCard() {
+  var input = document.getElementById('cardInput').value;
+  var d = toDigits(input);
+  var out = document.getElementById('result');
+  var tbl = document.getElementById('breakdown');
+  if (!d.length) {
+    out.innerHTML = '<div class="test-case">Enter digits.</div>';
+    tbl.innerHTML = '';
+    return;
+  }
+  var b = luhn(d, 1);
+  var f = luhn(d, 0);
+  out.innerHTML =
+    '<div class="test-case">' +
+    '<strong>Number:</strong> ' + esc(d.join('')) + '<br>' +
+    '<span class="buggy">Buggy: sum ' + b.sum + ', ' + (b.ok ? 'valid' : 'invalid') + '</span><br>' +
+    '<span class="correct">Fixed: sum ' + f.sum + ', ' + (f.ok ? 'valid' : 'invalid') + '</span><br>' +
+    '<strong>Match:</strong> ' + (b.ok === f.ok ? 'Yes' : 'No') +
+    '</div>';
+  tbl.innerHTML =
+    '<tr><th>Digit</th>' + d.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' +
+    '<tr class="buggy"><th>Buggy</th>' + rowCells(b) + '</tr>' +
+    '<tr class="correct"><th>Fixed</th>' + rowCells(f) + '</tr>';
+}
+
+var testCases = [
+  { number: '4111111111111111', expected: true, desc: 'Visa test' },
+  { number: '5555555555554444', expected: true, desc: 'MasterCard test' },
+  { number: '378282246310005', expected: true, desc: 'Amex test' },
+  { number: '6011111111111117', expected: true, desc: 'Discover test' },
+  { number: '79927398713', expected: true, desc: '11-digit valid' },
+  { number: '4111111111111112', expected: false, desc: 'Wrong check digit' },
+  { number: '4111111111111117', expected: false, desc: 'Wrong check digit' },
+  { number: '5555555555554445', expected: false, desc: 'Wrong check digit' }
+];
+
+function generateTable() {
+  var table = document.getElementById('cases');
+  testCases.forEach(function (t) {
+    var b = luhnBuggy(t.number);
+    var f = luhnFixed(t.number);
+    var status;
+    if (f !== t.expected) status = 'Both wrong';
+    else if (b === t.expected) status = 'Both correct';
+    else status = 'Only fixed works';
+    var row = table.insertRow();
+    row.innerHTML =
+      '<td class="num">' + t.number + '</td>' +
+      '<td>' + t.expected + '</td>' +
+      '<td class="buggy">' + b + '</td>' +
+      '<td class="correct">' + f + '</td>' +
+      '<td>' + status + '</td>';
+  });
+}
+
+document.getElementById('testBtn').addEventListener('click', testCard);
+document.getElementById('cardInput').addEventListener('input', testCard);
+generateTable();
+testCard();
+</script>
+</body>
+</html>
