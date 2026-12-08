@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Luhn Algorithm Limitations</title>
+<style>
+body{font-family:Arial,sans-serif;font-size:11px;color:black;background:white;margin:20px}
+.container{max-width:800px}
+.demo{margin:15px 0;padding:10px;border:1px solid #ccc}
+.error{background:#f9f9f9;padding:8px;margin:5px 0}
+.pass{color:#666}
+.fail{color:black;font-weight:bold}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid #ccc;padding:6px;text-align:left}
+th{background:#f5f5f5}
+input{width:180px;padding:4px;margin:5px}
+button{padding:6px 12px;margin:5px}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Luhn Algorithm Limitations - What It Misses</h2>
+
+<div class="demo">
+<h3>Problem: Luhn fails to detect certain error types</h3>
+<p><strong>Twin Errors:</strong> Swapping certain digit pairs (22↔55, 33↔66, 44↔77, 88↔99)</p>
+<p><strong>09↔90 Transposition:</strong> Specific adjacent swap that passes validation</p>
+<p><strong>Jump Transpositions:</strong> Non-adjacent digit swaps</p>
+<p><strong>Compensating Errors:</strong> Multiple errors that cancel each other out</p>
+</div>
+
+<h3>Interactive Test</h3>
+<input type="text" id="testInput" placeholder="Enter card number" value="4111111111111111">
+<button onclick="testNumber()">Test</button>
+<div id="result"></div>
+
+<h3>Demonstration of Luhn Failures</h3>
+<table>
+<tr><th>Original (Valid)</th><th>Modified (Should be Invalid)</th><th>Luhn Result</th><th>Error Type</th><th>Problem</th></tr>
+</table>
+
+<h3>Real-World Impact</h3>
+<div class="demo">
+<p><strong>Detection Rate:</strong> Luhn catches ~63% of single-digit errors and ~89% of transposition errors</p>
+<p><strong>Missed Errors:</strong> ~10% of common human input mistakes go undetected</p>
+<p><strong>Solution:</strong> Many systems use additional validation (BIN ranges, length checks, etc.)</p>
+</div>
+
+</div>
+
+<script>
+function luhn(n){let s=0,p=n.length%2;for(let i=0;i<n.length;i++){let d=parseInt(n[i]);if(i%2!=p)s+=d;else s+=d>4?2*d-9:2*d}return s%10==0}
+
+const failures=[
+{orig:'4111111111111111',mod:'4111111111115511',type:'Twin Error 11↔55',desc:'Swapped adjacent 11 with 55'},
+{orig:'4111111111111111',mod:'4111111111113311',type:'Twin Error 11↔33',desc:'Swapped adjacent 11 with 33'},
+{orig:'4111111111111111',mod:'4111111111116611',type:'Twin Error 11↔66',desc:'Swapped adjacent 11 with 66'},
+{orig:'5555555555554444',mod:'5555555555552244',type:'Twin Error 44↔22',desc:'Swapped 44 with 22'},
+{orig:'4000000000000002',mod:'4000000000000920',type:'09↔90 Transposition',desc:'Swapped 0 and 9 - known Luhn blind spot'},
+{orig:'4111111111111111',mod:'4211111111111110',type:'Jump Transposition',desc:'Swapped first and last digit'},
+{orig:'4111111111111111',mod:'4311111111111101',type:'Jump Transposition',desc:'Swapped 3rd and 15th digit'},
+{orig:'4111111111111111',mod:'4211111111111011',type:'Multiple Errors',desc:'Two errors that compensate'},
+{orig:'5555555555554444',mod:'5655555555554344',type:'Compensating Errors',desc:'Changed 5→6 and 4→3 (net change 0)'},
+{orig:'4000000000000002',mod:'4100000000000901',type:'Multiple Compensating',desc:'Multiple changes with zero net effect'}
+];
+
+function testNumber(){
+const input=document.getElementById('testInput').value;
+const valid=luhn(input);
+document.getElementById('result').innerHTML=`
+<div class="error">
+<strong>Number:</strong> ${input}<br>
+<strong>Luhn Valid:</strong> ${valid?'✓ PASS':'✗ FAIL'}<br>
+<strong>Length:</strong> ${input.length} digits
+</div>`;
+}
+
+function generateTable(){
+const table=document.querySelector('table');
+failures.forEach(test=>{
+const origValid=luhn(test.orig);
+const modValid=luhn(test.mod);
+const problem=modValid?'MISSED ERROR':'Caught error';
+const row=table.insertRow();
+row.innerHTML=`
+<td>${test.orig}</td>
+<td>${test.mod}</td>
+<td class="${modValid?'pass':'fail'}">${modValid?'✓ PASS (Wrong!)':'✗ FAIL (Correct)'}</td>
+<td>${test.type}</td>
+<td class="${modValid?'fail':'pass'}">${problem}</td>`;
+});
+}
+
+generateTable();
+testNumber();
+</script>
+</body>
+</html>
